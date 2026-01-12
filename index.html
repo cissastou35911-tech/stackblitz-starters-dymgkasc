@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CIKAPro - Plateforme de mise en relation professionnelle</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+
+  <script>
+    // État de l'application
+    let state = {
+      currentPage: 'home',
+      isAuthenticated: false,
+      userRole: null,
+      user: null,
+      phoneValidated: false,
+      isPremium: false,
+      showCookieBanner: true,
+      showCookieSettings: false,
+      cookiePreferences: {
+        necessary: true,
+        analytics: false,
+        functional: false,
+        communication: false
+      },
+      missions: [
+        { id: 1, company: 'TechCorp SAS', sector: 'IT', location: 'Paris', title: 'Développement application mobile', description: 'Recherche développeur React Native', phone: '01 23 45 67 89', email: 'contact@techcorp.fr' },
+        { id: 2, company: 'ComptaPlus SARL', sector: 'Comptabilité', location: 'Lyon', title: 'Mission comptable mensuelle', description: 'Gestion comptabilité PME', phone: '04 56 78 90 12', email: 'info@comptaplus.fr' },
+        { id: 3, company: 'Marketing Pro', sector: 'Marketing', location: 'Marseille', title: 'Campagne réseaux sociaux', description: 'Gestion Instagram et Facebook', phone: '04 91 23 45 67', email: 'hello@marketingpro.fr' }
+      ]
+    };
+
+    // Fonctions utilitaires
+    function setState(updates) {
+      state = { ...state, ...updates };
+      render();
+    }
+
+    function navigateTo(page) {
+      setState({ currentPage: page });
+      window.scrollTo(0, 0);
+    }
+
+    function handleLogin(role, email) {
+      setState({
+        isAuthenticated: true,
+        userRole: role,
+        user: { email, role },
+        currentPage: 'dashboard',
+        phoneValidated: role === 'provider'
+      });
+    }
+
+    function handleLogout() {
+      setState({
+        isAuthenticated: false,
+        userRole: null,
+        user: null,
+        phoneValidated: false,
+        isPremium: false,
+        currentPage: 'home'
+      });
+    }
+
+    // Icônes SVG
+    const icons = {
+      briefcase: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>',
+      building: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>',
+      user: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+      check: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+      crown: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>',
+      mail: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
+      phone: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',
+      mapPin: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>',
+      logout: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>',
+      bell: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+      message: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      cookie: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/><path d="M16 15.5v.01"/><path d="M12 12v.01"/><path d="M11 17v.01"/><path d="M7 14v.01"/></svg>'
+    };
+
+    // Templates de pages
+    function HomePage() {
+      return `
+        <div class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+          <header class="bg-white shadow-sm">
+            <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+              <div class="flex items-center gap-2">
+                <span class="text-indigo-600">${icons.briefcase}</span>
+                <h1 class="text-2xl font-bold text-indigo-600">CIKAPro</h1>
+              </div>
+              <button onclick="navigateTo('login')" class="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition">
+                Connexion
+              </button>
+            </div>
+          </header>
+
+          <main class="max-w-7xl mx-auto px-4 py-16">
+            <div class="text-center mb-16">
+              <h2 class="text-5xl font-bold text-gray-900 mb-6">
+                Trouvez le prestataire idéal pour votre entreprise
+              </h2>
+              <p class="text-xl text-gray-600 mb-8">
+                La plateforme professionnelle qui met en relation entreprises et freelances qualifiés
+              </p>
+              <button onclick="navigateTo('register')" class="bg-indigo-600 text-white px-8 py-4 rounded-lg text-lg font-semibold hover:bg-indigo-700 transition shadow-lg">
+                Créer mon compte gratuitement
+              </button>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-8 mb-16">
+              <div class="bg-white p-8 rounded-xl shadow-lg">
+                <div class="text-indigo-600 mb-4">${icons.building}</div>
+                <h3 class="text-2xl font-bold mb-4">Pour les entreprises</h3>
+                <ul class="space-y-3 text-gray-600">
+                  <li class="flex items-start gap-2">
+                    <span class="text-green-500 mt-1">${icons.check}</span>
+                    <span>Publiez vos missions gratuitement</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-green-500 mt-1">${icons.check}</span>
+                    <span>Accédez à des prestataires qualifiés</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-green-500 mt-1">${icons.check}</span>
+                    <span>Messagerie interne sécurisée</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="bg-gradient-to-br from-amber-50 to-yellow-100 p-8 rounded-xl shadow-lg border-2 border-amber-300">
+                <div class="text-amber-600 mb-4">${icons.crown}</div>
+                <h3 class="text-2xl font-bold mb-4">Pour les prestataires</h3>
+                <ul class="space-y-3 text-gray-600">
+                  <li class="flex items-start gap-2">
+                    <span class="text-green-500 mt-1">${icons.check}</span>
+                    <span>Accès gratuit aux missions</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-amber-500 mt-1">${icons.crown}</span>
+                    <span><strong>Premium 25€/mois :</strong> Accès aux téléphones</span>
+                  </li>
+                  <li class="flex items-start gap-2">
+                    <span class="text-amber-500 mt-1">${icons.crown}</span>
+                    <span><strong>Premium :</strong> Notifications prioritaires</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </main>
+
+          <footer class="bg-gray-900 text-white py-8">
+            <div class="max-w-7xl mx-auto px-4 text-center">
+              <div class="flex justify-center gap-6 mb-4">
+                <button onclick="navigateTo('cgu')" class="hover:text-indigo-400 transition">CGU</button>
+                <button onclick="navigateTo('legal')" class="hover:text-indigo-400 transition">Mentions légales</button>
+                <button onclick="navigateTo('cookies')" class="hover:text-indigo-400 transition">Politique de cookies</button>
+              </div>
+              <p class="text-gray-400">© 2026 CIKAPro. Tous droits réservés.</p>
+            </div>
+          </footer>
+        </div>
+      `;
+    }
+
+    function RegisterPage() {
+      return `
+        <div class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-12 px-4">
+          <div class="max-w-2xl mx-auto bg-white rounded-xl shadow-xl p-8">
+            <div class="text-center mb-8">
+              <div class="text-indigo-600 mx-auto mb-4 flex justify-center">${icons.briefcase}</div>
+              <h2 class="text-3xl font-bold text-gray-900">Créer mon compte</h2>
+            </div>
+
+            <div class="mb-8">
+              <p class="text-center font-semibold mb-4 text-gray-700">Je suis :</p>
+              <div class="grid grid-cols-2 gap-4">
+                <button onclick="document.getElementById('roleCompany').checked = true" class="p-6 rounded-lg border-2 border-gray-300 hover:border-indigo-600 transition">
+                  <div class="mx-auto mb-2 flex justify-center text-indigo-600">${icons.building}</div>
+                  <p class="font-semibold">Une entreprise</p>
+                  <input type="radio" id="roleCompany" name="role" value="company" class="mt-2">
+                </button>
+                <button onclick="document.getElementById('roleProvider').checked = true" class="p-6 rounded-lg border-2 border-gray-300 hover:border-indigo-600 transition">
+                  <div class="mx-auto mb-2 flex justify-center text-indigo-600">${icons.user}</div>
+                  <p class="font-semibold">Je propose mes services</p>
+                  <input type="radio" id="roleProvider" name="role" value="provider" class="mt-2">
+                </button>
+              </div>
+            </div>
+
+            <form onsubmit="handleRegister(event)" class="space-y-4">
+              <div>
+                <label class="block text-sm font-medium mb-1">Email professionnel *</label>
+                <input type="email" id="regEmail" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1">Mot de passe *</label>
+                <input type="password" id="regPassword" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+              </div>
+
+              <div class="flex items-start gap-2 bg-gray-50 p-4 rounded-lg">
+                <input type="checkbox" id="acceptCGU" required class="mt-1">
+                <label for="acceptCGU" class="text-sm text-gray-600">
+                  J'accepte les <button type="button" onclick="navigateTo('cgu')" class="text-indigo-600 hover:underline font-medium">Conditions Générales d'Utilisation</button> *
+                </label>
+              </div>
+
+              <button type="submit" class="w-full bg-indigo-600 text-white py-3 rounded-lg font-semibold hover:bg-indigo-700 transition">
+                Créer mon compte
+              </button>
+            </form>
+
+            <div class="mt-6 text-center">
+              <button onclick="navigateTo('login')" class="text-indigo-600 hover:underline">
+                Déjà inscrit ? Connectez-vous
+              </button>
+            </div>
+
+            <button onclick="navigateTo('home')" class="mt-4 text-gray-600 hover:text-gray-900 flex items-center gap-2 mx-auto">
+              ← Retour à l'accueil
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function LoginPage() {
+      return `
+        <div class="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 py-12 px-4">
+          <div class="max-w-md mx-auto bg-white rounded-xl shadow-xl p-8">
+            <div class="text-center mb-8">
+              <div class="text-indigo-600 mx-auto mb-4 flex justify-center">${icons.briefcase}</div>
+              <h2 class="text-3xl font-bold text-gray-900">Connexion</h2>
+            </div>
+
+            <form onsubmit="handleLoginSubmit(event)" class="space-y-4">
+              <div>
+                <label class="block text-sm font-medium mb-1">Email</label>
+                <input type="email" id="loginEmail" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+              </div>
+
+              <div>
+                <label class="block text-sm font-medium mb-1">Mot de passe</label>
+                <input type="password" id="loginPassword" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+              </div>
+
+              <button type="submit" class="w-full bg-indigo-600 text-white py-3 rounded-lg font-semibold hover:bg-indigo-700 transition">
+                Se connecter
+              </button>
+            </form>
+
+            <div class="mt-6 text-center">
+              <button onclick="navigateTo('register')" class="text-indigo-600 hover:underline">
+                Pas encore de compte ? Inscrivez-vous
+              </button>
+            </div>
+
+            <button onclick="navigateTo('home')" class="mt-4 text-gray-600 hover:text-gray-900 flex items-center gap-2 mx-auto">
+              ← Retour à l'accueil
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function DashboardPage() {
+      const isPremium = state.isPremium;
+      const userRole = state.userRole;
+      
+      return `
+        <div class="min-h-screen bg-gray-50">
+          <header class="bg-white shadow-sm">
+            <div class="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
+              <div class="flex items-center gap-2">
+                <span class="text-indigo-600">${icons.briefcase}</span>
+                <h1 class="text-2xl font-bold text-indigo-600">CIKAPro</h1>
+              </div>
+              <div class="flex items-center gap-4">
+                ${userRole === 'provider' && !isPremium ? `
+                  <button onclick="navigateTo('premium')" class="flex items-center gap-2 bg-gradient-to-r from-amber-400 to-yellow-500 text-white px-4 py-2 rounded-lg hover:from-amber-500 hover:to-yellow-600 transition font-semibold">
+                    ${icons.crown}
+                    Passer Premium
+                  </button>
+                ` : ''}
+                ${userRole === 'provider' && isPremium ? `
+                  <span class="flex items-center gap-2 bg-gradient-to-r from-amber-400 to-yellow-500 text-white px-4 py-2 rounded-lg font-semibold">
+                    ${icons.crown}
+                    Premium
+                  </span>
+                ` : ''}
+                <button onclick="handleLogout()" class="flex items-center gap-2 text-gray-600 hover:text-gray-900">
+                  ${icons.logout}
+                  Déconnexion
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <div class="max-w-7xl mx-auto px-4 py-8">
+            <div class="bg-white rounded-xl shadow-lg p-8">
+              <h2 class="text-2xl font-bold mb-6">Tableau de bord</h2>
+              
+              ${userRole === 'provider' ? `
+                <div class="space-y-6">
+                  <h3 class="text-xl font-semibold">Missions disponibles</h3>
+                  
+                  ${state.missions.map(mission => `
+                    <div class="border-b border-gray-200 py-6">
+                      <div class="flex justify-between items-start mb-4">
+                        <div>
+                          <h4 class="text-xl font-semibold text-gray-900">${mission.title}</h4>
+                          <p class="text-gray-600 mt-1">${mission.description}</p>
+                        </div>
+                        ${isPremium ? `<span class="flex items-center gap-1 bg-gradient-to-r from-amber-400 to-yellow-500 text-white px-3 py-1 rounded-full text-sm font-semibold">${icons.crown} Premium</span>` : ''}
+                      </div>
+                      
+                      <div class="grid grid-cols-2 gap-4 mb-4 text-sm">
+                        <div class="flex items-center gap-2 text-gray-600">
+                          ${icons.building}
+                          <span>${mission.company}</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-gray-600">
+                          ${icons.mapPin}
+                          <span>${mission.location}</span>
+                        </div>
+                      </div>
+
+                      <div class="flex gap-4 mt-4 text-sm">
+                        <div class="flex items-center gap-2 text-gray-700">
+                          ${icons.mail}
+                          <a href="mailto:${mission.email}" class="hover:text-indigo-600 transition">${mission.email}</a>
+                        </div>
+                        ${isPremium ? `
+                          <div class="flex items-center gap-2 text-gray-700">
+                            ${icons.phone}
+                            <a href="tel:${mission.phone}" class="hover:text-indigo-600 transition">${mission.phone}</a>
+                          </div>
+                        ` : `
+                          <div class="flex items-center gap-2 text-gray-400">
+                            ${icons.phone}
+                            <span class="line-through">●● ●● ●● ●● ●●</span>
+                            <span class="text-xs bg-amber-100 text-amber-800 px-2 py-1 rounded ml-2">Premium uniquement</span>
+                          </div>
+                        `}
+                      </div>
+                    </div>
+                  `).join('')}
+                  
+                  ${!isPremium ? `
+                    <div class="bg-amber-50 border-2 border-amber-300 rounded-xl p-6 mt-6">
+                      <div class="flex items-start gap-4">
+                        <div class="text-amber-600">${icons.crown}</div>
+                        <div>
+                          <h4 class="font-bold text-lg mb-2">Passez Premium pour 25€/mois</h4>
+                          <p class="text-gray-700 mb-4">Accédez aux numéros de téléphone et recevez des notifications prioritaires</p>
+                          <button onclick="navigateTo('premium')" class="bg-gradient-to-r from-amber-500 to-yellow-600 text-white px-6 py-2 rounded-lg hover:from-amber-600 hover:to-yellow-700 transition font-semibold">
+                            Découvrir Premium
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ` : ''}
+                </div>
+              ` : `
+                <div>
+                  <h3 class="text-xl font-semibold mb-4">Bienvenue dans votre espace entreprise</h3>
+                  <p class="text-gray-600 mb-6">Publiez vos missions et trouvez les meilleurs prestataires</p>
+                  
+                  ${!state.phoneValidated ? `
+                    <div class="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-6">
+                      <div class="flex items-center gap-2">
+                        ${icons.bell}
+                        <div>
+                          <p class="font-semibold text-yellow-800">Validation téléphone requise</p>
+                          <p class="text-sm text-yellow-700">Votre profil ne sera pas visible tant que votre numéro n'est pas validé.</p>
+                          <button onclick="setState({ phoneValidated: true })" class="mt-2 bg-yellow-600 text-white px-4 py-2 rounded-lg hover:bg-yellow-700 transition text-sm">
+                            Valider mon numéro
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ` : `
+                    <div class="bg-green-50 border-l-4 border-green-400 p-4 mb-6">
+                      <div class="flex items-center gap-2">
+                        ${icons.check}
+                        <p class="font-semibold text-green-800">Téléphone validé - Profil actif</p>
+                      </div>
+                    </div>
+                  `}
+                  
+                  <button class="bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 transition font-semibold">
+                    Publier une mission
+                  </button>
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function PremiumPage() {
+      return `
+        <div class="min-h-screen bg-gradient-to-br from-amber-50 to-yellow-100 py-12 px-4">
+          <div class="max-w-4xl mx-auto">
+            <div class="text-center mb-12">
+              <div class="text-amber-600 mx-auto mb-4 flex justify-center">${icons.crown}</div>
+              <h1 class="text-5xl font-bold text-gray-900 mb-4">Passez Premium</h1>
+              <p class="text-xl text-gray-700">Accédez à toutes les fonctionnalités pour booster votre activité</p>
+            </div>
+
+            <div class="bg-white rounded-xl shadow-2xl p-10">
+              <div class="text-center mb-8">
+                <p class="text-5xl font-bold text-indigo-600 mb-2">25€ HT</p>
+                <p class="text-xl text-gray-600">par mois • Sans engagement</p>
+              </div>
+
+              <div class="space-y-6 mb-10">
+                <div class="flex items-start gap-4 p-4 bg-green-50 rounded-lg">
+                  <span class="text-green-600 mt-1">${icons.check}</span>
+                  <div>
+                    <h3 class="text-lg font-bold text-gray-900 mb-1">Accès aux numéros de téléphone</h3>
+                    <p class="text-gray-600">Contactez directement les entreprises par téléphone pour réagir rapidement aux opportunités.</p>
+                  </div>
+                </div>
+
+                <div class="flex items-start gap-4 p-4 bg-blue-50 rounded-lg">
+                  <span class="text-blue-600 mt-1">${icons.bell}</span>
+                  <div>
+                    <h3 class="text-lg font-bold text-gray-900 mb-1">Notifications prioritaires Email & SMS</h3>
+                    <p class="text-gray-600">Soyez alerté instantanément des nouvelles missions correspondant à vos compétences.</p>
+                  </div>
+                </div>
+
+                <div class="flex items-start gap-4 p-4 bg-purple-50 rounded-lg">
+                  <span class="text-purple-600 mt-1">${icons.check}</span>
+                  <div>
+                    <h3 class="text-lg font-bold text-gray-900 mb-1">Accès prioritaire aux missions</h3>
+                    <p class="text-gray-600">Les membres Premium sont prévenus en premier et ont un avantage compétitif.</p>
+                  </div>
+                </div>
+
+                <div class="flex items-start gap-4 p-4 bg-amber-50 rounded-lg">
+                  <span class="text-amber-600 mt-1">${icons.crown}</span>
+                  <div>
+                    <h3 class="text-lg font-bold text-gray-900 mb-1">Priorité d'affichage</h3>
+                    <p class="text-gray-600">Votre profil apparaît en priorité aux entreprises qui recherchent des prestataires.</p>
+                  </div>
+                </div>
+              </div>
+
+              <button onclick="setState({ isPremium: true }); navigateTo('dashboard');" class="w-full bg-gradient-to-r from-amber-500 to-yellow-600 text-white py-5 rounded-xl font-bold text-xl hover:from-amber-600 hover:to-yellow-700 transition shadow-lg">
+                Souscrire maintenant - 25€ HT/mois
+              </button>
+
+              <p class="text-center text-sm text-gray-500 mt-6">
+                Sans engagement • Résiliation à tout moment • Paiement sécurisé
+              </p>
+            </div>
+
+            <button onclick="navigateTo(state.isAuthenticated ? 'dashboard' : 'home')" class="mt-8 text-gray-700 hover:text-gray-900 flex items-center gap-2 mx-auto font-medium">
+              ← Retour
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function CGUPage() {
+      return `
+        <div class="min-h-screen bg-gray-50 py-12 px-4">
+          <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg p-10">
+            <h1 class="text-4xl font-bold text-gray-900 mb-8">Conditions Générales d'Utilisation</h1>
+            
+            <div class="space-y-6 text-gray-700 prose max-w-none">
+              <section>
+                <h2 class="text-2xl font-bold text-gray-900 mb-3">1. Objet de la plateforme</h2>
+                <p>CIKAPro est une plateforme de mise en relation entre entreprises et prestataires de services. La plateforme facilite uniquement la mise en contact et ne crée aucun lien de subordination entre les parties.</p>
+              </section>
+
+              <section>
+                <h2 class="text-2xl font-bold text-gray-900 mb-3">2. Absence de lien de subordination</h2>
+                <p>CIKAPro n'est ni employeur ni intermédiaire contractuel. Les relations commerciales établies via la plateforme sont directes entre entreprises et prestataires.</p>
+              </section>
+
+              <section>
+                <h2 class="text-2xl font-bold text-gray-900 mb-3">3. Responsabilité limitée</h2>
+                <p>CIKAPro ne peut être tenu responsable de la qualité des services fournis, du non-paiement ou des litiges commerciaux.</p>
+              </section>
+
+              <section>
+                <h2 class="text-2xl font-bold text-gray-900 mb-3">4. Abonnement Premium</h2>
+                <p>L'abonnement Premium est facturé 25€ HT par mois, sans engagement. Il peut être résilié à tout moment.</p>
+              </section>
+
+              <p class="text-sm text-gray-500 mt-8">Dernière mise à jour : 12 janvier 2026</p>
+            </div>
+
+            <button onclick="navigateTo(state.isAuthenticated ? 'dashboard' : (state.currentPage === 'register' ? 'register' : 'home'))" class="mt-8 bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 transition">
+              ← Retour
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function LegalPage() {
+      return `
+        <div class="min-h-screen bg-gray-50 py-12 px-4">
+          <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg p-10">
+            <h1 class="text-4xl font-bold text-gray-900 mb-8">Mentions Légales</h1>
+            
+            <div class="space-y-6 text-gray-700">
+              <section>
+                <h2 class="text-2xl font-bold text-gray-900 mb-3">Éditeur de la plateforme</h2>
+                <p><strong>Nom :</strong> CIKAPro</p>
+                <p><strong>Email :</strong> contact@cikapro.fr</p>
+              </section>
+
+              <section>
+                <h2 class="text-2xl font-bold text-gray-900 mb-3">Propriété intellectuelle</h2>
+                <p>L'ensemble du contenu de la plateforme CIKAPro est la propriété exclusive de CIKAPro.</p>
+              </section>
+
+              <section>
+                <h2 class="text-2xl font-bold text-gray-900 mb-3">Protection des données (RGPD)</h2>
+                <p>Conformément au RGPD, vous disposez d'un droit d'accès, de rectification et de suppression de vos données.</p>
+              </section>
+
+              <p class="text-sm text-gray-500 mt-8">Dernière mise à jour : 12 janvier 2026</p>
+            </div>
+
+            <button onclick="navigateTo(state.isAuthenticated ? 'dashboard' : 'home')" class="mt-8 bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 transition">
+              ← Retour
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function CookiesPage() {
+      return `
+        <div class="min-h-screen bg-gray-50 py-12 px-4">
+          <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg p-10">
+            <h1 class="text-4xl font-bold text-gray-900 mb-8">Politique de Cookies</h1>
+            
+            <div class="space-y-6 text-gray-700">
+              <section>
+                <h2 class="text-2xl font-bold text-gray-900 mb-3">Qu'est-ce qu'un cookie ?</h2>
+                <p>Un cookie est un petit fichier texte stocké sur votre terminal lors de la visite d'un site internet.</p>
+              </section>
+
+              <section>
+                <h2 class="text-2xl font-bold text-gray-900 mb-3">Types de cookies utilisés</h2>
+                <h3 class="text-xl font-semibold mt-4 mb-2">1. Cookies strictement nécessaires</h3>
+                <p>Indispensables au bon fonctionnement de la plateforme.</p>
+
+                <h3 class="text-xl font-semibold mt-4 mb-2">2. Cookies de mesure d'audience</h3>
+                <p>Permettent de mesurer l'audience et d'améliorer les performances.</p>
+              </section>
+
+              <section>
+                <h2 class="text-2xl font-bold text-gray-900 mb-3">Gérer vos préférences</h2>
+                <button onclick="setState({ showCookieBanner: true, showCookieSettings: true })" class="mt-4 bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 transition">
+                  Gérer mes préférences cookies
+                </button>
+              </section>
+
+              <p class="text-sm text-gray-500 mt-8">Dernière mise à jour : 12 janvier 2026</p>
+            </div>
+
+            <button onclick="navigateTo(state.isAuthenticated ? 'dashboard' : 'home')" class="mt-8 bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 transition">
+              ← Retour
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function CookieBanner() {
+      if (!state.showCookieBanner) return '';
+
+      if (!state.showCookieSettings) {
+        return `
+          <div class="fixed bottom-0 left-0 right-0 bg-white shadow-2xl border-t-4 border-indigo-600 z-50 p-6">
+            <div class="max-w-7xl mx-auto">
+              <div class="flex items-start gap-4 mb-4">
+                <span class="text-indigo-600 mt-1">${icons.cookie}</span>
+                <div>
+                  <h3 class="font-bold text-lg mb-2">🍪 Gestion des cookies</h3>
+                  <p class="text-gray-700 text-sm">
+                    Nous utilisons des cookies pour assurer le bon fonctionnement de la plateforme et améliorer votre expérience.
+                  </p>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-3">
+                <button onclick="setState({ showCookieBanner: false, cookiePreferences: { necessary: true, analytics: true, functional: true, communication: true } })" class="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition font-semibold">
+                  ✅ Accepter tous les cookies
+                </button>
+                <button onclick="setState({ showCookieSettings: true })" class="bg-gray-200 text-gray-800 px-6 py-2 rounded-lg hover:bg-gray-300 transition font-semibold">
+                  ⚙️ Paramétrer
+                </button>
+                <button onclick="setState({ showCookieBanner: false })" class="bg-gray-200 text-gray-800 px-6 py-2 rounded-lg hover:bg-gray-300 transition font-semibold">
+                  ❌ Refuser
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        return `
+          <div class="fixed bottom-0 left-0 right-0 bg-white shadow-2xl border-t-4 border-indigo-600 z-50 p-6">
+            <div class="max-w-7xl mx-auto">
+              <h3 class="font-bold text-lg mb-4">⚙️ Paramétrer les cookies</h3>
+              <div class="space-y-3 mb-4">
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <span class="font-semibold">Cookies nécessaires</span>
+                  <input type="checkbox" checked disabled class="w-5 h-5">
+                </div>
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <span>Cookies d'analyse</span>
+                  <input type="checkbox" id="analyticsCheck" class="w-5 h-5">
+                </div>
+              </div>
+              <div class="flex gap-3">
+                <button onclick="setState({ showCookieBanner: false, showCookieSettings: false })" class="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition font-semibold">
+                  Enregistrer
+                </button>
+                <button onclick="setState({ showCookieBanner: false, showCookieSettings: false })" class="bg-gray-200 text-gray-800 px-6 py-2 rounded-lg hover:bg-gray-300 transition font-semibold">
+                  Tout refuser
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // Event handlers
+    function handleRegister(e) {
+      e.preventDefault();
+      const role = document.querySelector('input[name="role"]:checked')?.value;
+      const email = document.getElementById('regEmail').value;
+      if (!role) {
+        alert('Veuillez choisir votre rôle');
+        return;
+      }
+      handleLogin(role, email);
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const email = document.getElementById('loginEmail').value;
+      handleLogin('provider', email);
+    }
+
+    // Render function
+    function render() {
+      let content = '';
+      
+      switch(state.currentPage) {
+        case 'home':
+          content = HomePage();
+          break;
+        case 'register':
+          content = RegisterPage();
+          break;
+        case 'login':
+          content = LoginPage();
+          break;
+        case 'dashboard':
+          content = DashboardPage();
+          break;
+        case 'premium':
+          content = PremiumPage();
+          break;
+        case 'cgu':
+          content = CGUPage();
+          break;
+        case 'legal':
+          content = LegalPage();
+          break;
+        case 'cookies':
+          content = CookiesPage();
+          break;
+        default:
+          content = HomePage();
+      }
+      
+      document.getElementById('app').innerHTML = content + CookieBanner();
+    }
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
